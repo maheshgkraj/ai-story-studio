@@ -460,7 +460,7 @@ scenes.forEach { scene ->
     editedItems.add(builder.build())
 }
 
-val videoSequence = EditedMediaItemSequence.Builder(editedItems).build()
+val videoSequence = EditedMediaItemSequence.Builder().addAll(editedItems).build()
 val sequences = mutableListOf(videoSequence)
 
 if (audioUri != null) {
