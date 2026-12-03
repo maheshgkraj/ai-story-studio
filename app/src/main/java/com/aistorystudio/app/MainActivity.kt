@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.activity.ComponentActivity
@@ -535,11 +536,11 @@ private fun createCaptionBitmap(text: String): Bitmap {
     }
 
     val maxWidth = width - 160
-    val layout = android.text.StaticLayout(
+    val layout = StaticLayout(
         text,
         textPaint,
         maxWidth,
-        android.text.Layout.Alignment.ALIGN_CENTER,
+        Layout.Alignment.ALIGN_CENTER,
         1.15f,
         8f,
         false
