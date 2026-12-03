@@ -1,6 +1,7 @@
 ﻿package com.aistorystudio.app
 
 import android.content.ContentValues
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -168,7 +169,7 @@ fun StoryAssemblerScreen() {
                     Column {
                         Text("AI Story Studio", fontWeight = FontWeight.Bold)
                         Text(
-                            "v1.0 Â· 9:16 Episode Assembler",
+                            "v1.0 · 9:16 Episode Assembler",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -218,7 +219,7 @@ fun StoryAssemblerScreen() {
                     ) {
                         Icon(Icons.Default.MusicNote, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(if (audioUri == null) "Audio" else "Audio âœ“")
+                        Text(if (audioUri == null) "Audio" else "Audio ✓")
                     }
                 }
             }
@@ -414,7 +415,7 @@ private fun SceneCard(
 
 @UnstableApi
 private suspend fun run916Export(
-    context: android.content.Context,
+    context: Context,
     title: String,
     scenes: List<SceneItem>,
     audioUri: Uri?,
@@ -522,31 +523,80 @@ private suspend fun run916Export(
 }
 
 @Suppress("DEPRECATION")
-@Suppress("DEPRECATION")\r\n@Suppress("DEPRECATION")
-@Suppress("DEPRECATION")
 private fun createCaptionBitmap(text: String): Bitmap {
     val width = 1080
     val height = 1920
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+
     val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = 48f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(8f, 0f, 3f, Color.BLACK)
     }
+
     val maxWidth = width - 160
-    val layout = StaticLayout(text, textPaint, maxWidth, Layout.Alignment.ALIGN_CENTER, 1.15f, 8f, false)
+    val layout = StaticLayout(
+        text,
+        textPaint,
+        maxWidth,
+        Layout.Alignment.ALIGN_CENTER,
+        1.15f,
+        8f,
+        false
+    )
+
     val boxHeight = layout.height + 36f
     val boxTop = height - 340f - boxHeight
-    val rect = RectF(70f, boxTop, (width - 70).toFloat(), boxTop + boxHeight)
+    val rect = RectF(
+        70f,
+        boxTop,
+        (width - 70).toFloat(),
+        boxTop + boxHeight
+    )
+
     val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(175, 15, 15, 20)
     }
     canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+
     canvas.save()
     canvas.translate(80f, boxTop + 18f)
     layout.draw(canvas)
     canvas.restore()
+
     return bitmap
+}
+
+private fun saveMp4ToGallery(context: Context, sourceFile: File, baseName: String): Uri? {
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, "${baseName}_${System.currentTimeMillis()}.mp4")
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/AIStoryStudio")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+    }
+
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+
+    resolver.openOutputStream(uri)?.use { out ->
+        sourceFile.inputStream().use { input ->
+            input.copyTo(out)
+        }
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        values.clear()
+        values.put(MediaStore.Video.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+    }
+    return uri
+}
+
+private fun sanitizeFileName(raw: String): String {
+    val cleaned = raw.trim().replace(Regex("[^a-zA-Z0-9_-]+"), "_")
+    return if (cleaned.isBlank()) "story_episode" else cleaned.take(40)
 }
