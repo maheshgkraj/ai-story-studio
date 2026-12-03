@@ -77,19 +77,21 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 
 enum class SceneKind { VIDEO, IMAGE }
 
@@ -435,7 +437,8 @@ private suspend fun run916Export(
             val bitmapOverlay = object : BitmapOverlay() {
                 override fun getBitmap(presentationTimeUs: Long): Bitmap = overlayBitmap
             }
-            effectsList.add(OverlayEffect(listOf(bitmapOverlay)))
+            val overlays: ImmutableList<TextureOverlay> = ImmutableList.of(bitmapOverlay)
+            effectsList.add(OverlayEffect(overlays))
         }
 
         val mediaItem = if (scene.kind == SceneKind.IMAGE) {
@@ -455,12 +458,12 @@ private suspend fun run916Export(
         editedItems.add(builder.build())
     }
 
-    val videoSequence = androidx.media3.transformer.EditedMediaItemSequence.Builder(editedItems).build()
+    val videoSequence = EditedMediaItemSequence.Builder(editedItems).build()
     val sequences = mutableListOf(videoSequence)
 
     if (audioUri != null) {
         val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(audioUri)).build()
-        sequences.add(androidx.media3.transformer.EditedMediaItemSequence.Builder(audioItem).build())
+        sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
     }
 
     val composition = Composition.Builder(sequences).build()
@@ -531,8 +534,9 @@ private fun createCaptionBitmap(text: String): Bitmap {
     }
 
     val maxWidth = width - 160
+    val charSeq: CharSequence = text
     val layout = StaticLayout.Builder
-        .obtain(text, 0, text.length, textPaint, maxWidth)
+        .obtain(charSeq, 0, charSeq.length, textPaint, maxWidth)
         .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
         .setLineSpacing(8f, 1.15f)
         .build()
