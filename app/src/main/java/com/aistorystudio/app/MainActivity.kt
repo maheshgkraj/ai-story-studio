@@ -465,7 +465,7 @@ val sequences = mutableListOf(videoSequence)
 
 if (audioUri != null) {
     val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(audioUri)).build()
-    sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
+        sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
 }
 
 val composition = Composition.Builder(sequences).build()
