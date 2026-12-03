@@ -460,12 +460,12 @@ scenes.forEach { scene ->
     editedItems.add(builder.build())
 }
 
-val videoSequence = EditedMediaItemSequence.Builder().addAll(editedItems).build()
+val videoSequence = EditedMediaItemSequence(editedItems)
 val sequences = mutableListOf(videoSequence)
 
 if (audioUri != null) {
     val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(audioUri)).build()
-        sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
+        sequences.add(EditedMediaItemSequence(audioItem))
 }
 
 val composition = Composition.Builder(sequences).build()
