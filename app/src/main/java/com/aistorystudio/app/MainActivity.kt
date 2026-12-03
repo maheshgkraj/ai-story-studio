@@ -520,6 +520,7 @@ private suspend fun run916Export(
     }
 }
 
+@Suppress("DEPRECATION")
 private fun createCaptionBitmap(text: String): Bitmap {
     val width = 1080
     val height = 1920
@@ -534,11 +535,15 @@ private fun createCaptionBitmap(text: String): Bitmap {
     }
 
     val maxWidth = width - 160
-    val layout = android.text.StaticLayout.Builder
-        .obtain(text, 0, text.length, textPaint, maxWidth)
-        .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
-        .setLineSpacing(8f, 1.15f)
-        .build()
+    val layout = android.text.StaticLayout(
+        text,
+        textPaint,
+        maxWidth,
+        android.text.Layout.Alignment.ALIGN_CENTER,
+        1.15f,
+        8f,
+        false
+    )
 
     val boxHeight = layout.height + 36f
     val boxTop = height - 340f - boxHeight
