@@ -534,9 +534,8 @@ private fun createCaptionBitmap(text: String): Bitmap {
     }
 
     val maxWidth = width - 160
-    val charSeq: CharSequence = text
-    val layout = StaticLayout.Builder
-        .obtain(charSeq, 0, charSeq.length, textPaint, maxWidth)
+    val layout = android.text.StaticLayout.Builder
+        .obtain(text, 0, text.length, textPaint, maxWidth)
         .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
         .setLineSpacing(8f, 1.15f)
         .build()
