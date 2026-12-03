@@ -98,505 +98,505 @@ import java.io.File
 enum class SceneKind { VIDEO, IMAGE }
 
 data class SceneItem(
-    val id: Long,
-    val uri: Uri,
-    val kind: SceneKind,
-    val durationSec: Float = 5f,
-    val kenBurnsZoom: Boolean = true,
-    val captionText: String = ""
+val id: Long,
+val uri: Uri,
+val kind: SceneKind,
+val durationSec: Float = 5f,
+val kenBurnsZoom: Boolean = true,
+val captionText: String = ""
 )
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                StoryAssemblerScreen()
-            }
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    setContent {
+        MaterialTheme {
+            StoryAssemblerScreen()
         }
     }
+}
 }
 
 @OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
 @Composable
 fun StoryAssemblerScreen() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+val context = LocalContext.current
+val scope = rememberCoroutineScope()
 
-    val scenes = remember { mutableStateListOf<SceneItem>() }
-    var audioUri by remember { mutableStateOf<Uri?>(null) }
-    var burnCaptions by remember { mutableStateOf(true) }
-    var episodeTitle by remember { mutableStateOf("Episode 01 - 9:16 Cut") }
-    var isExporting by remember { mutableStateOf(false) }
-    var exportProgress by remember { mutableFloatStateOf(0f) }
-    var statusMessage by remember { mutableStateOf("Add AI clips or still images to start.") }
+val scenes = remember { mutableStateListOf<SceneItem>() }
+var audioUri by remember { mutableStateOf<Uri?>(null) }
+var burnCaptions by remember { mutableStateOf(true) }
+var episodeTitle by remember { mutableStateOf("Episode 01 - 9:16 Cut") }
+var isExporting by remember { mutableStateOf(false) }
+var exportProgress by remember { mutableFloatStateOf(0f) }
+var statusMessage by remember { mutableStateOf("Add AI clips or still images to start.") }
 
-    val visualPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            uris.forEachIndexed { idx, uri ->
-                val mime = context.contentResolver.getType(uri) ?: ""
-                val kind = if (mime.startsWith("video")) SceneKind.VIDEO else SceneKind.IMAGE
-                scenes.add(
-                    SceneItem(
-                        id = System.nanoTime() + idx,
-                        uri = uri,
-                        kind = kind,
-                        durationSec = if (kind == SceneKind.IMAGE) 4f else 5f,
-                        kenBurnsZoom = kind == SceneKind.IMAGE,
-                        captionText = "Scene ${scenes.size + 1}"
-                    )
+val visualPicker = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.PickMultipleVisualMedia()
+) { uris ->
+    if (uris.isNotEmpty()) {
+        uris.forEachIndexed { idx, uri ->
+            val mime = context.contentResolver.getType(uri) ?: ""
+            val kind = if (mime.startsWith("video")) SceneKind.VIDEO else SceneKind.IMAGE
+            scenes.add(
+                SceneItem(
+                    id = System.nanoTime() + idx,
+                    uri = uri,
+                    kind = kind,
+                    durationSec = if (kind == SceneKind.IMAGE) 4f else 5f,
+                    kenBurnsZoom = kind == SceneKind.IMAGE,
+                    captionText = "Scene ${scenes.size + 1}"
                 )
-            }
-            statusMessage = "${scenes.size} scene(s) loaded."
-        }
-    }
-
-    val audioPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            audioUri = uri
-            statusMessage = "Voiceover/audio track attached."
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("AI Story Studio", fontWeight = FontWeight.Bold)
-                        Text(
-                            "v1.0 · 9:16 Episode Assembler",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
             )
         }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                OutlinedTextField(
-                    value = episodeTitle,
-                    onValueChange = { episodeTitle = it },
-                    label = { Text("Episode Output Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        statusMessage = "${scenes.size} scene(s) loaded."
+    }
+}
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            visualPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        },
-                        enabled = !isExporting,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add Clips / Stills")
-                    }
+val audioPicker = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.OpenDocument()
+) { uri ->
+    if (uri != null) {
+        audioUri = uri
+        statusMessage = "Voiceover/audio track attached."
+    }
+}
 
-                    OutlinedButton(
-                        onClick = { audioPicker.launch(arrayOf("audio/*")) },
-                        enabled = !isExporting
-                    ) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (audioUri == null) "Audio" else "Audio ✓")
-                    }
+Scaffold(
+    topBar = {
+        TopAppBar(
+            title = {
+                Column {
+                    Text("AI Story Studio", fontWeight = FontWeight.Bold)
+                    Text(
+                        "v1.0 · 9:16 Episode Assembler",
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
+        )
+    }
+) { innerPadding ->
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            OutlinedTextField(
+                value = episodeTitle,
+                onValueChange = { episodeTitle = it },
+                label = { Text("Episode Output Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Burn Scene Captions", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Supports Kannada, Hindi & English lines in 9:16 safe zone",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Switch(
-                            checked = burnCaptions,
-                            onCheckedChange = { burnCaptions = it },
-                            enabled = !isExporting
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        visualPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
-                    }
-                }
-            }
-
-            itemsIndexed(scenes, key = { _, item -> item.id }) { index, scene ->
-                SceneCard(
-                    index = index,
-                    total = scenes.size,
-                    scene = scene,
+                    },
                     enabled = !isExporting,
-                    onMoveUp = {
-                        if (index > 0) {
-                            val item = scenes.removeAt(index)
-                            scenes.add(index - 1, item)
-                        }
-                    },
-                    onMoveDown = {
-                        if (index < scenes.lastIndex) {
-                            val item = scenes.removeAt(index)
-                            scenes.add(index + 1, item)
-                        }
-                    },
-                    onRemove = { scenes.removeAt(index) },
-                    onChangeCaption = { updatedText ->
-                        scenes[index] = scene.copy(captionText = updatedText)
-                    },
-                    onToggleZoom = {
-                        scenes[index] = scene.copy(kenBurnsZoom = !scene.kenBurnsZoom)
-                    }
-                )
-            }
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Clips / Stills")
+                }
 
-            item {
-                if (isExporting) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LinearProgressIndicator(
-                            progress = { exportProgress },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                OutlinedButton(
+                    onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                    enabled = !isExporting
+                ) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (audioUri == null) "Audio" else "Audio ✓")
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Burn Scene Captions", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Rendering 1080x1920 MP4... ${(exportProgress * 100).toInt()}%",
+                            "Supports Kannada, Hindi & English lines in 9:16 safe zone",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                } else {
-                    Button(
-                        onClick = {
-                            if (scenes.isEmpty()) {
-                                statusMessage = "Please add at least one clip or image first."
-                                return@Button
-                            }
-                            scope.launch {
-                                isExporting = true
-                                exportProgress = 0f
-                                statusMessage = "Preparing 9:16 composition..."
-                                run916Export(
-                                    context = context,
-                                    title = episodeTitle,
-                                    scenes = scenes.toList(),
-                                    audioUri = audioUri,
-                                    burnCaptions = burnCaptions,
-                                    onProgress = { exportProgress = it },
-                                    onStatus = { statusMessage = it }
-                                )
-                                isExporting = false
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Icon(Icons.Default.Movie, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Export 9:16 Episode (1080x1920)")
-                    }
+                    Switch(
+                        checked = burnCaptions,
+                        onCheckedChange = { burnCaptions = it },
+                        enabled = !isExporting
+                    )
                 }
-
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = statusMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
+
+        itemsIndexed(scenes, key = { _, item -> item.id }) { index, scene ->
+            SceneCard(
+                index = index,
+                total = scenes.size,
+                scene = scene,
+                enabled = !isExporting,
+                onMoveUp = {
+                    if (index > 0) {
+                        val item = scenes.removeAt(index)
+                        scenes.add(index - 1, item)
+                    }
+                },
+                onMoveDown = {
+                    if (index < scenes.lastIndex) {
+                        val item = scenes.removeAt(index)
+                        scenes.add(index + 1, item)
+                    }
+                },
+                onRemove = { scenes.removeAt(index) },
+                onChangeCaption = { updatedText ->
+                    scenes[index] = scene.copy(captionText = updatedText)
+                },
+                onToggleZoom = {
+                    scenes[index] = scene.copy(kenBurnsZoom = !scene.kenBurnsZoom)
+                }
+            )
+        }
+
+        item {
+            if (isExporting) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(
+                        progress = { exportProgress },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Rendering 1080x1920 MP4... ${(exportProgress * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            } else {
+                Button(
+                    onClick = {
+                        if (scenes.isEmpty()) {
+                            statusMessage = "Please add at least one clip or image first."
+                            return@Button
+                        }
+                        scope.launch {
+                            isExporting = true
+                            exportProgress = 0f
+                            statusMessage = "Preparing 9:16 composition..."
+                            run916Export(
+                                context = context,
+                                title = episodeTitle,
+                                scenes = scenes.toList(),
+                                audioUri = audioUri,
+                                burnCaptions = burnCaptions,
+                                onProgress = { exportProgress = it },
+                                onStatus = { statusMessage = it }
+                            )
+                            isExporting = false
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Icon(Icons.Default.Movie, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Export 9:16 Episode (1080x1920)")
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = statusMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
+}
 }
 
 @Composable
 private fun SceneCard(
-    index: Int,
-    total: Int,
-    scene: SceneItem,
-    enabled: Boolean,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onRemove: () -> Unit,
-    onChangeCaption: (String) -> Unit,
-    onToggleZoom: () -> Unit
+index: Int,
+total: Int,
+scene: SceneItem,
+enabled: Boolean,
+onMoveUp: () -> Unit,
+onMoveDown: () -> Unit,
+onRemove: () -> Unit,
+onChangeCaption: (String) -> Unit,
+onToggleZoom: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+Card(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .width(34.dp)
-                            .aspectRatio(9f / 16f)
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            if (scene.kind == SceneKind.VIDEO) "VID" else "IMG",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("Shot ${index + 1}", fontWeight = FontWeight.Bold)
-                        Text(
-                            scene.uri.lastPathSegment ?: "Media item",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .aspectRatio(9f / 16f)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (scene.kind == SceneKind.VIDEO) "VID" else "IMG",
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
-
-                Row {
-                    IconButton(onClick = onMoveUp, enabled = enabled && index > 0) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up")
-                    }
-                    IconButton(onClick = onMoveDown, enabled = enabled && index < total - 1) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down")
-                    }
-                    IconButton(onClick = onRemove, enabled = enabled) {
-                        Icon(Icons.Default.Delete, contentDescription = "Remove")
-                    }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("Shot ${index + 1}", fontWeight = FontWeight.Bold)
+                    Text(
+                        scene.uri.lastPathSegment ?: "Media item",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
-            OutlinedTextField(
-                value = scene.captionText,
-                onValueChange = onChangeCaption,
-                label = { Text("Caption / Narration Line") },
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (scene.kind == SceneKind.IMAGE) {
-                FilterChip(
-                    selected = scene.kenBurnsZoom,
-                    onClick = onToggleZoom,
-                    enabled = enabled,
-                    label = { Text("Ken Burns Motion (${scene.durationSec.toInt()}s)") }
-                )
+            Row {
+                IconButton(onClick = onMoveUp, enabled = enabled && index > 0) {
+                    Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up")
+                }
+                IconButton(onClick = onMoveDown, enabled = enabled && index < total - 1) {
+                    Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down")
+                }
+                IconButton(onClick = onRemove, enabled = enabled) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove")
+                }
             }
         }
+
+        OutlinedTextField(
+            value = scene.captionText,
+            onValueChange = onChangeCaption,
+            label = { Text("Caption / Narration Line") },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (scene.kind == SceneKind.IMAGE) {
+            FilterChip(
+                selected = scene.kenBurnsZoom,
+                onClick = onToggleZoom,
+                enabled = enabled,
+                label = { Text("Ken Burns Motion (${scene.durationSec.toInt()}s)") }
+            )
+        }
     }
+}
 }
 
 @UnstableApi
 private suspend fun run916Export(
-    context: Context,
-    title: String,
-    scenes: List<SceneItem>,
-    audioUri: Uri?,
-    burnCaptions: Boolean,
-    onProgress: (Float) -> Unit,
-    onStatus: (String) -> Unit
+context: Context,
+title: String,
+scenes: List<SceneItem>,
+audioUri: Uri?,
+burnCaptions: Boolean,
+onProgress: (Float) -> Unit,
+onStatus: (String) -> Unit
 ) = withContext(Dispatchers.Main) {
-    val tempOutFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
-    val editedItems = mutableListOf<EditedMediaItem>()
+val tempOutFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
+val editedItems = mutableListOf<EditedMediaItem>()
 
-    scenes.forEach { scene ->
-        val effectsList = mutableListOf<Effect>()
-        effectsList.add(Presentation.createForWidthAndHeight(1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT))
+scenes.forEach { scene ->
+    val effectsList = mutableListOf<Effect>()
+    effectsList.add(Presentation.createForWidthAndHeight(1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT))
 
-        if (scene.kind == SceneKind.IMAGE && scene.kenBurnsZoom) {
-            effectsList.add(ScaleAndRotateTransformation.Builder().setScale(1.12f, 1.12f).build())
-        }
-
-        if (burnCaptions && scene.captionText.isNotBlank()) {
-            val overlayBitmap = createCaptionBitmap(scene.captionText)
-            val bitmapOverlay = object : BitmapOverlay() {
-                override fun getBitmap(presentationTimeUs: Long): Bitmap = overlayBitmap
-            }
-            val overlays: ImmutableList<TextureOverlay> = ImmutableList.of(bitmapOverlay)
-            effectsList.add(OverlayEffect(overlays))
-        }
-
-        val mediaItem = if (scene.kind == SceneKind.IMAGE) {
-            MediaItem.Builder()
-                .setUri(scene.uri)
-                .setImageDurationMs((scene.durationSec * 1000L).toLong())
-                .build()
-        } else {
-            MediaItem.fromUri(scene.uri)
-        }
-
-        val builder = EditedMediaItem.Builder(mediaItem)
-            .setEffects(Effects(emptyList(), effectsList))
-        if (scene.kind == SceneKind.IMAGE) {
-            builder.setFrameRate(30)
-        }
-        editedItems.add(builder.build())
+    if (scene.kind == SceneKind.IMAGE && scene.kenBurnsZoom) {
+        effectsList.add(ScaleAndRotateTransformation.Builder().setScale(1.12f, 1.12f).build())
     }
 
-    val videoSequence = EditedMediaItemSequence.Builder(editedItems).build()
-    val sequences = mutableListOf(videoSequence)
-
-    if (audioUri != null) {
-        val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(audioUri)).build()
-        sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
-    }
-
-    val composition = Composition.Builder(sequences).build()
-
-    var finished = false
-    var errorMessage: String? = null
-
-    val transformer = Transformer.Builder(context)
-        .setVideoMimeType(MimeTypes.VIDEO_H264)
-        .setAudioMimeType(MimeTypes.AUDIO_AAC)
-        .addListener(object : Transformer.Listener {
-            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                finished = true
-            }
-
-            override fun onError(
-                composition: Composition,
-                exportResult: ExportResult,
-                exportException: ExportException
-            ) {
-                errorMessage = exportException.message ?: "Export error"
-                finished = true
-            }
-        })
-        .build()
-
-    transformer.start(composition, tempOutFile.absolutePath)
-
-    val progressHolder = ProgressHolder()
-    while (!finished) {
-        val state = transformer.getProgress(progressHolder)
-        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-            onProgress((progressHolder.progress / 100f).coerceIn(0f, 1f))
+    if (burnCaptions && scene.captionText.isNotBlank()) {
+        val overlayBitmap = createCaptionBitmap(scene.captionText)
+        val bitmapOverlay = object : BitmapOverlay() {
+            override fun getBitmap(presentationTimeUs: Long): Bitmap = overlayBitmap
         }
-        delay(200)
+        val overlays: ImmutableList<TextureOverlay> = ImmutableList.of(bitmapOverlay)
+        effectsList.add(OverlayEffect(overlays))
     }
 
-    if (errorMessage != null) {
-        onStatus("Export failed: $errorMessage")
-        tempOutFile.delete()
-        return@withContext
-    }
-
-    val savedUri = withContext(Dispatchers.IO) {
-        saveMp4ToGallery(context, tempOutFile, sanitizeFileName(title))
-    }
-    tempOutFile.delete()
-
-    if (savedUri != null) {
-        onProgress(1f)
-        onStatus("Saved 9:16 video to Movies/AIStoryStudio!")
+    val mediaItem = if (scene.kind == SceneKind.IMAGE) {
+        MediaItem.Builder()
+            .setUri(scene.uri)
+            .setImageDurationMs((scene.durationSec * 1000L).toLong())
+            .build()
     } else {
-        onStatus("Rendered file, but saving to gallery failed.")
+        MediaItem.fromUri(scene.uri)
     }
+
+    val builder = EditedMediaItem.Builder(mediaItem)
+        .setEffects(Effects(emptyList(), effectsList))
+    if (scene.kind == SceneKind.IMAGE) {
+        builder.setFrameRate(30)
+    }
+    editedItems.add(builder.build())
+}
+
+val videoSequence = EditedMediaItemSequence.Builder(editedItems).build()
+val sequences = mutableListOf(videoSequence)
+
+if (audioUri != null) {
+    val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(audioUri)).build()
+    sequences.add(EditedMediaItemSequence.Builder(audioItem).build())
+}
+
+val composition = Composition.Builder(sequences).build()
+
+var finished = false
+var errorMessage: String? = null
+
+val transformer = Transformer.Builder(context)
+    .setVideoMimeType(MimeTypes.VIDEO_H264)
+    .setAudioMimeType(MimeTypes.AUDIO_AAC)
+    .addListener(object : Transformer.Listener {
+        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+            finished = true
+        }
+
+        override fun onError(
+            composition: Composition,
+            exportResult: ExportResult,
+            exportException: ExportException
+        ) {
+            errorMessage = exportException.message ?: "Export error"
+            finished = true
+        }
+    })
+    .build()
+
+transformer.start(composition, tempOutFile.absolutePath)
+
+val progressHolder = ProgressHolder()
+while (!finished) {
+    val state = transformer.getProgress(progressHolder)
+    if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+        onProgress((progressHolder.progress / 100f).coerceIn(0f, 1f))
+    }
+    delay(200)
+}
+
+if (errorMessage != null) {
+    onStatus("Export failed: $errorMessage")
+    tempOutFile.delete()
+    return@withContext
+}
+
+val savedUri = withContext(Dispatchers.IO) {
+    saveMp4ToGallery(context, tempOutFile, sanitizeFileName(title))
+}
+tempOutFile.delete()
+
+if (savedUri != null) {
+    onProgress(1f)
+    onStatus("Saved 9:16 video to Movies/AIStoryStudio!")
+} else {
+    onStatus("Rendered file, but saving to gallery failed.")
+}
 }
 
 @Suppress("DEPRECATION")
 private fun createCaptionBitmap(text: String): Bitmap {
-    val width = 1080
-    val height = 1920
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+val width = 1080
+val height = 1920
+val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bitmap)
 
-    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textSize = 48f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        setShadowLayer(8f, 0f, 3f, Color.BLACK)
-    }
+val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    textSize = 48f
+    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    setShadowLayer(8f, 0f, 3f, Color.BLACK)
+}
 
-    val maxWidth = width - 160
-    val layout = StaticLayout(
-        text,
-        textPaint,
-        maxWidth,
-        Layout.Alignment.ALIGN_CENTER,
-        1.15f,
-        8f,
-        false
-    )
+val maxWidth = width - 160
+val layout = StaticLayout(
+    text,
+    textPaint,
+    maxWidth,
+    Layout.Alignment.ALIGN_CENTER,
+    1.15f,
+    8f,
+    false
+)
 
-    val boxHeight = layout.height + 36f
-    val boxTop = height - 340f - boxHeight
-    val rect = RectF(
-        70f,
-        boxTop,
-        (width - 70).toFloat(),
-        boxTop + boxHeight
-    )
+val boxHeight = layout.height + 36f
+val boxTop = height - 340f - boxHeight
+val rect = RectF(
+    70f,
+    boxTop,
+    (width - 70).toFloat(),
+    boxTop + boxHeight
+)
 
-    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(175, 15, 15, 20)
-    }
-    canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
+val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.argb(175, 15, 15, 20)
+}
+canvas.drawRoundRect(rect, 24f, 24f, bgPaint)
 
-    canvas.save()
-    canvas.translate(80f, boxTop + 18f)
-    layout.draw(canvas)
-    canvas.restore()
+canvas.save()
+canvas.translate(80f, boxTop + 18f)
+layout.draw(canvas)
+canvas.restore()
 
-    return bitmap
+return bitmap
 }
 
 private fun saveMp4ToGallery(context: Context, sourceFile: File, baseName: String): Uri? {
-    val values = ContentValues().apply {
-        put(MediaStore.Video.Media.DISPLAY_NAME, "${baseName}_${System.currentTimeMillis()}.mp4")
-        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/AIStoryStudio")
-            put(MediaStore.Video.Media.IS_PENDING, 1)
-        }
-    }
-
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
-
-    resolver.openOutputStream(uri)?.use { out ->
-        sourceFile.inputStream().use { input ->
-            input.copyTo(out)
-        }
-    }
-
+val values = ContentValues().apply {
+    put(MediaStore.Video.Media.DISPLAY_NAME, "${baseName}_${System.currentTimeMillis()}.mp4")
+    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        values.clear()
-        values.put(MediaStore.Video.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
+        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/AIStoryStudio")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
     }
-    return uri
+}
+
+val resolver = context.contentResolver
+val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+
+resolver.openOutputStream(uri)?.use { out ->
+    sourceFile.inputStream().use { input ->
+        input.copyTo(out)
+    }
+}
+
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    values.clear()
+    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+    resolver.update(uri, values, null, null)
+}
+return uri
 }
 
 private fun sanitizeFileName(raw: String): String {
-    val cleaned = raw.trim().replace(Regex("[^a-zA-Z0-9_-]+"), "_")
-    return if (cleaned.isBlank()) "story_episode" else cleaned.take(40)
+val cleaned = raw.trim().replace(Regex("[^a-zA-Z0-9_-]+"), "_")
+return if (cleaned.isBlank()) "story_episode" else cleaned.take(40)
 }
