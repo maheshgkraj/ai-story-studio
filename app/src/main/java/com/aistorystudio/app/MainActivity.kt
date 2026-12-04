@@ -63,6 +63,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -98,6 +99,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 enum class SceneKind { VIDEO, IMAGE }
@@ -133,6 +136,83 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val PREFS_NAME = "ai_story_studio_vault_v1_1_1"
+private const val KEY_CHARACTERS_JSON = "characters_json"
+private const val KEY_EPISODE_TITLE = "episode_title"
+private const val KEY_BURN_CAPTIONS = "burn_captions"
+
+private fun defaultCharacters(): List<CharacterCard> = listOf(
+    CharacterCard(
+        id = 1L,
+        name = "Lead 01",
+        lookAndWardrobe = "30s expressive lead, dark jacket, clean silhouette",
+        continuityRules = "consistent facial structure, hairstyle, and signature prop across all shots"
+    )
+)
+
+private fun loadCharactersFromPrefs(context: Context): List<CharacterCard> {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val raw = prefs.getString(KEY_CHARACTERS_JSON, null) ?: return defaultCharacters()
+    return try {
+        val arr = JSONArray(raw)
+        val result = mutableListOf<CharacterCard>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val name = obj.optString("name").trim()
+            val look = obj.optString("look").trim()
+            val rules = obj.optString("rules").trim()
+            val id = obj.optLong("id", System.nanoTime() + i)
+            if (name.isNotEmpty() && look.isNotEmpty()) {
+                result.add(
+                    CharacterCard(
+                        id = id,
+                        name = name,
+                        lookAndWardrobe = look,
+                        continuityRules = rules.ifEmpty {
+                            "exact same face, costume, and lighting across shots"
+                        }
+                    )
+                )
+            }
+        }
+        if (result.isEmpty()) defaultCharacters() else result
+    } catch (_: Exception) {
+        defaultCharacters()
+    }
+}
+
+private fun saveCharactersToPrefs(context: Context, cards: List<CharacterCard>) {
+    val arr = JSONArray()
+    cards.forEach { card ->
+        val obj = JSONObject().apply {
+            put("id", card.id)
+            put("name", card.name)
+            put("look", card.lookAndWardrobe)
+            put("rules", card.continuityRules)
+        }
+        arr.put(obj)
+    }
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_CHARACTERS_JSON, arr.toString())
+        .apply()
+}
+
+private fun loadPrefsMeta(context: Context): Pair<String, Boolean> {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val title = prefs.getString(KEY_EPISODE_TITLE, "Episode 01 - 9:16 Cut") ?: "Episode 01 - 9:16 Cut"
+    val burn = prefs.getBoolean(KEY_BURN_CAPTIONS, true)
+    return title to burn
+}
+
+private fun savePrefsMeta(context: Context, title: String, burnCaptions: Boolean) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_EPISODE_TITLE, title)
+        .putBoolean(KEY_BURN_CAPTIONS, burnCaptions)
+        .apply()
+}
+
 private fun buildContinuityPrompt(scene: SceneItem, character: CharacterCard?): String {
     val parts = mutableListOf<String>()
     parts.add("Format: 9:16 vertical (1080x1920).")
@@ -154,6 +234,24 @@ private fun buildContinuityPrompt(scene: SceneItem, character: CharacterCard?): 
     return parts.joinToString(" ")
 }
 
+private fun buildFullEpisodePromptPack(
+    episodeTitle: String,
+    scenes: List<SceneItem>,
+    characters: List<CharacterCard>
+): String {
+    val sb = StringBuilder()
+    sb.appendLine("=== $episodeTitle · Continuity Shot Pack ===")
+    scenes.forEachIndexed { idx, scene ->
+        val linked = characters.find { it.id == scene.characterId }
+        sb.appendLine("Shot ${idx + 1}: ${buildContinuityPrompt(scene, linked)}")
+        if (scene.captionText.isNotBlank()) {
+            sb.appendLine("Caption: ${scene.captionText}")
+        }
+        sb.appendLine()
+    }
+    return sb.toString().trim()
+}
+
 private fun copyToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
@@ -165,15 +263,11 @@ fun StoryAssemblerScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val initialMeta = remember { loadPrefsMeta(context) }
     val characters = remember {
-        mutableStateListOf(
-            CharacterCard(
-                id = 1L,
-                name = "Lead 01",
-                lookAndWardrobe = "30s expressive lead, dark jacket, clean silhouette",
-                continuityRules = "consistent facial structure, hairstyle, and signature prop across all shots"
-            )
-        )
+        mutableStateListOf<CharacterCard>().apply {
+            addAll(loadCharactersFromPrefs(context))
+        }
     }
     var newCharName by remember { mutableStateOf("") }
     var newCharLook by remember { mutableStateOf("") }
@@ -181,11 +275,21 @@ fun StoryAssemblerScreen() {
 
     val scenes = remember { mutableStateListOf<SceneItem>() }
     var audioUri by remember { mutableStateOf<Uri?>(null) }
-    var burnCaptions by remember { mutableStateOf(true) }
-    var episodeTitle by remember { mutableStateOf("Episode 01 - 9:16 Cut") }
+    var burnCaptions by remember { mutableStateOf(initialMeta.second) }
+    var episodeTitle by remember { mutableStateOf(initialMeta.first) }
     var isExporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableFloatStateOf(0f) }
-    var statusMessage by remember { mutableStateOf("Add AI clips or still images to start.") }
+    var statusMessage by remember { mutableStateOf("Vault loaded from device. Add clips or stills.") }
+
+    LaunchedEffect(characters.size, characters.toList()) {
+        if (characters.isNotEmpty()) {
+            saveCharactersToPrefs(context, characters.toList())
+        }
+    }
+
+    LaunchedEffect(episodeTitle, burnCaptions) {
+        savePrefsMeta(context, episodeTitle, burnCaptions)
+    }
 
     val visualPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -228,7 +332,7 @@ fun StoryAssemblerScreen() {
                     Column {
                         Text("AI Story Studio", fontWeight = FontWeight.Bold)
                         Text(
-                            "v1.1 · Continuity Vault & 9:16 Assembler",
+                            "v1.1.1 · Saved Vault & 9:16 Assembler",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -275,7 +379,11 @@ fun StoryAssemblerScreen() {
                                 }
                                 if (characters.size > 1) {
                                     IconButton(
-                                        onClick = { characters.removeAll { it.id == card.id } },
+                                        onClick = {
+                                            characters.removeAll { it.id == card.id }
+                                            saveCharactersToPrefs(context, characters.toList())
+                                            statusMessage = "Removed ${card.name} from vault."
+                                        },
                                         enabled = !isExporting
                                     ) {
                                         Icon(Icons.Default.Delete, contentDescription = "Delete Character")
@@ -310,20 +418,20 @@ fun StoryAssemblerScreen() {
                         Button(
                             onClick = {
                                 if (newCharName.isNotBlank() && newCharLook.isNotBlank()) {
-                                    characters.add(
-                                        CharacterCard(
-                                            id = System.nanoTime(),
-                                            name = newCharName.trim(),
-                                            lookAndWardrobe = newCharLook.trim(),
-                                            continuityRules = newCharRules.trim().ifBlank {
-                                                "exact same face, costume, and lighting across shots"
-                                            }
-                                        )
+                                    val added = CharacterCard(
+                                        id = System.nanoTime(),
+                                        name = newCharName.trim(),
+                                        lookAndWardrobe = newCharLook.trim(),
+                                        continuityRules = newCharRules.trim().ifBlank {
+                                            "exact same face, costume, and lighting across shots"
+                                        }
                                     )
+                                    characters.add(added)
+                                    saveCharactersToPrefs(context, characters.toList())
                                     newCharName = ""
                                     newCharLook = ""
                                     newCharRules = ""
-                                    statusMessage = "Saved character card to Continuity Vault."
+                                    statusMessage = "Saved ${added.name} permanently to device vault."
                                 }
                             },
                             enabled = !isExporting,
@@ -373,6 +481,28 @@ fun StoryAssemblerScreen() {
                         Icon(Icons.Default.MusicNote, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Text(if (audioUri == null) "Audio" else "Audio ✓")
+                    }
+                }
+            }
+
+            if (scenes.size > 1) {
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            val pack = buildFullEpisodePromptPack(
+                                episodeTitle = episodeTitle,
+                                scenes = scenes.toList(),
+                                characters = characters.toList()
+                            )
+                            copyToClipboard(context, "Full Episode Prompt Pack", pack)
+                            statusMessage = "Copied all ${scenes.size} shot prompts to clipboard."
+                        },
+                        enabled = !isExporting,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy All ${scenes.size} Shot Prompts")
                     }
                 }
             }
@@ -440,6 +570,10 @@ fun StoryAssemblerScreen() {
                     },
                     onToggleZoom = {
                         scenes[index] = scene.copy(kenBurnsZoom = !scene.kenBurnsZoom)
+                    },
+                    onAdjustDuration = { delta ->
+                        val nextSec = (scene.durationSec + delta).coerceIn(2f, 10f)
+                        scenes[index] = scene.copy(durationSec = nextSec)
                     }
                 )
             }
@@ -515,7 +649,8 @@ private fun SceneCard(
     onSelectCharacter: (Long?) -> Unit,
     onChangeAction: (String) -> Unit,
     onCopyPrompt: () -> Unit,
-    onToggleZoom: () -> Unit
+    onToggleZoom: () -> Unit,
+    onAdjustDuration: (Float) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -627,8 +762,38 @@ private fun SceneCard(
                         selected = scene.kenBurnsZoom,
                         onClick = onToggleZoom,
                         enabled = enabled,
-                        label = { Text("Zoom (${scene.durationSec.toInt()}s)") }
+                        label = { Text("Zoom") }
                     )
+                }
+            }
+
+            if (scene.kind == SceneKind.IMAGE) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Still Duration: ${scene.durationSec.toInt()}s",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onAdjustDuration(-1f) },
+                            enabled = enabled && scene.durationSec > 2f,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text("-1s")
+                        }
+                        OutlinedButton(
+                            onClick = { onAdjustDuration(1f) },
+                            enabled = enabled && scene.durationSec < 10f,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text("+1s")
+                        }
+                    }
                 }
             }
         }
