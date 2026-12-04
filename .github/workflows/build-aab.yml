@@ -1,4 +1,4 @@
-﻿name: Build Release AAB
+name: Build Release AAB
 
 on:
 push:
