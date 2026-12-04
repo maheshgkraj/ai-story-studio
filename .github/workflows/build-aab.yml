@@ -38,3 +38,11 @@ jobs:
         with:
           name: AIStoryStudio-v1.0-aab
           path: app/build/outputs/bundle/release/app-release.aab
+  - name: Build Debug APK
+    run: ./gradlew assembleDebug
+
+  - name: Upload Debug APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: AIStoryStudio-debug-apk
+      path: app/build/outputs/apk/debug/app-debug.apk
